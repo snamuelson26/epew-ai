@@ -107,7 +107,7 @@ export default function SupportEntrepreneurPage() {
         <section className="overflow-hidden rounded-[32px] bg-white shadow-2xl">
           <div className="bg-[#06245c] px-6 py-9 text-center text-white">
             <div className="inline-flex flex-col items-center rounded-3xl bg-lime-300 px-9 py-4 text-[#06245c] shadow-lg">
-              <span className="text-xl font-black md:text-2xl">⭐ {isOrgdhPartner ? "EPEW Partner Entrepreneur" : "EPEW Qualified Entrepreneur"}</span>
+              <span className="text-xl font-black md:text-2xl">⭐ {isOrgdhPartner ? "EPEW Partner Entrepreneur" : "EPEW Pre-Qualification"}</span>
               <span className="mt-1 text-3xl font-black md:text-4xl">{isOrgdhPartner ? "Promotion & Design" : "$100,000.00"}</span>
             </div>
           </div>
