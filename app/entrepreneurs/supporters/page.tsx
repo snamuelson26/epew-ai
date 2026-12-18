@@ -200,6 +200,44 @@ export default function PotentialSupportersPage() {
     [language, name, profile, businessName, displayWebsite, supportLink, businessCode],
   );
 
+  const [updateSubject, setUpdateSubject] = useState("");
+  const [updateBody, setUpdateBody] = useState("");
+  const [queuingUpdate, setQueuingUpdate] = useState(false);
+  const [updateResult, setUpdateResult] = useState("");
+
+  async function queueUpdate(event: FormEvent) {
+    event.preventDefault();
+    if (!profile || queuingUpdate) return;
+
+    setQueuingUpdate(true);
+    setUpdateResult("");
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) throw new Error("Sign in again to send an update.");
+      const response = await fetch("/api/entrepreneurs/supporters/campaign-update", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${data.session.access_token}`,
+        },
+        body: JSON.stringify({
+          applicationId: String(profile.id),
+          subject: updateSubject,
+          body: updateBody,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not queue the update.");
+      setUpdateResult(`${result.queued} email(s) queued for delivery. ${result.eligible - result.queued} already queued or sent.`);
+      setUpdateSubject("");
+      setUpdateBody("");
+    } catch (error) {
+      setUpdateResult(error instanceof Error ? error.message : "Could not queue the update.");
+    } finally {
+      setQueuingUpdate(false);
+    }
+  }
+
   async function addProspect(event: FormEvent) {
     event.preventDefault();
     setNotice("");
@@ -386,6 +424,32 @@ export default function PotentialSupportersPage() {
             <p className="mt-4 whitespace-pre-wrap break-words leading-relaxed text-slate-800">{preview}</p>
           </section>
         </section>
+
+        {profile && (
+          <form key={profile.id} onSubmit={queueUpdate} className="space-y-4 rounded-3xl bg-white p-5 shadow md:p-7">
+            <h2 className="text-2xl font-black text-blue-950">Send a Supporter Update</h2>
+            <p className="text-slate-600">
+              Queue an email for eligible contacts on the {businessName} support request list.
+            </p>
+            <label className="block font-semibold">
+              Subject
+              <input required maxLength={200} value={updateSubject}
+                onChange={(event) => setUpdateSubject(event.target.value)}
+                className="mt-1 block w-full rounded-xl border border-slate-300 p-3" />
+            </label>
+            <label className="block font-semibold">
+              Message
+              <textarea required rows={7} maxLength={5000} value={updateBody}
+                onChange={(event) => setUpdateBody(event.target.value)}
+                className="mt-1 block w-full rounded-xl border border-slate-300 p-3" />
+            </label>
+            <button type="submit" disabled={queuingUpdate}
+              className="rounded-xl bg-blue-950 px-5 py-3 font-bold text-white disabled:opacity-60">
+              {queuingUpdate ? "Queuing…" : "Queue email for eligible supporters"}
+            </button>
+            {updateResult && <p role="status">{updateResult}</p>}
+          </form>
+        )}
 
         <section className="rounded-3xl bg-white p-5 shadow md:p-7">
           <h2 className="text-2xl font-black text-blue-950">Potential Supporter List</h2>
