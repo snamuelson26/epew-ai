@@ -72,7 +72,7 @@ export async function verifyCloverOrder(orderId: string, member: { email: string
     if (!kind || line.deleted === true || line.refunded === true || elements(line.discounts).length || !Number.isInteger(quantity) || quantity < 1 || quantity > 100 || typeof price !== "number" || !Number.isInteger(price) || price < 0 || price > 1000000) throw new CloverError("Unmapped, discounted, refunded or nonstandard meal line; review the receipt manually.");
     return { kind: kind === "addon" ? "addon" : "meal", is_reward: kind === "reward", quantity, unit_price_cents: price };
   });
-  const qualifying = lines.reduce((n, line) => n + (line.kind === "meal" && !line.is_reward && line.unit_price_cents > 1500 ? line.quantity : 0), 0);
+  const qualifying = lines.reduce((n, line) => n + (line.kind === "meal" && !line.is_reward && line.unit_price_cents >= 1500 ? line.quantity : 0), 0);
   // Same Clover receipt uses the same ledger order ID across manager retries.
   const externalOrderId = `clover:${config.merchant}:${orderId}`;
   const digest = createHash("sha256").update(externalOrderId).digest("hex");
