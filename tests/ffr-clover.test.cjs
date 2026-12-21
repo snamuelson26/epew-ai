@@ -1,11 +1,11 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {verifyCloverOrder,cloverConfiguration}=require('../lib/restaurant-operations/clover.ts');
+const {verifyCloverOrder,cloverConfiguration,verifiedPurchaseFromPayments}=require('../lib/restaurant-operations/clover.ts');
 const merchant='AAAAAAAAAAAAA',orderId='BBBBBBBBBBBBB',customerId='CCCCCCCCCCCCC',item='DDDDDDDDDDDDD';
 Object.assign(process.env,{FFR_CLOVER_MERCHANT_ID:merchant,FFR_CLOVER_READ_TOKEN:'synthetic-test-only',FFR_CLOVER_ENVIRONMENT:'sandbox',FFR_CLOVER_ITEM_KINDS:JSON.stringify({[item]:'meal'})});
 const member={email:'member@example.invalid',mobile_number:'+13475550123'};
 const empty=()=>({elements:[]});
-function fixture(){return {order:{id:orderId,state:'locked',paymentState:'PAID',discounts:empty(),refunds:empty(),customers:{elements:[{id:customerId}]}},customer:{id:customerId,emailAddresses:{elements:[{emailAddress:member.email}]},phoneNumbers:{elements:[{phoneNumber:'3475550123'}]}},payments:[{result:'SUCCESS',voided:false,offline:false,refunds:empty()}],lines:[{id:'EEEEEEEEEEEEE',item:{id:item},price:1600,unitQty:2000,discounts:empty()}]};}
+function fixture(){return {order:{id:orderId,state:'locked',paymentState:'PAID',discounts:empty(),refunds:empty(),customers:{elements:[{id:customerId}]}},customer:{id:customerId,emailAddresses:{elements:[{emailAddress:member.email}]},phoneNumbers:{elements:[{phoneNumber:'3475550123'}]}},payments:[{amount:1730,taxAmount:130,createdTime:Date.UTC(2026,0,1),result:'SUCCESS',voided:false,offline:false,refunds:empty()}],lines:[{id:'EEEEEEEEEEEEE',item:{id:item},price:1600,unitQty:2000,discounts:empty()}]};}
 function fetcher(f,calls=[]){return async(url,options)=>{calls.push({url,options});assert.ok(url.startsWith('https://apisandbox.dev.clover.com/v3/merchants/'+merchant+'/'));assert.equal(options.redirect,'error');assert.equal(options.cache,'no-store');assert.equal(options.headers.Authorization,'Bearer synthetic-test-only');let body;if(url.includes('/line_items'))body={elements:f.lines};else if(url.includes('/payments'))body={elements:f.payments};else if(url.includes('/customers/'))body=f.customer;else body=f.order;return new Response(JSON.stringify(body));};}
 test('paid receipt recognizes member, counts multiple meals and keeps retry identity stable',async()=>{const calls=[],f=fixture();const a=await verifyCloverOrder(orderId,member,fetcher(f,calls)),b=await verifyCloverOrder(orderId,member,fetcher(f));assert.equal(a.qualifying,2);assert.equal(a.requestId,b.requestId);assert.equal(a.externalOrderId,'clover:'+merchant+':'+orderId);assert.ok(calls.every(c=>!c.options.method||c.options.method==='GET'));});
 test('inclusive meal threshold, reward meals and addons do not earn',async()=>{const f=fixture();f.lines[0].price=1499;assert.equal((await verifyCloverOrder(orderId,member,fetcher(f))).qualifying,0);f.lines[0].price=1500;assert.equal((await verifyCloverOrder(orderId,member,fetcher(f))).qualifying,2);for(const kind of ['reward','addon']){process.env.FFR_CLOVER_ITEM_KINDS=JSON.stringify({[item]:kind});f.lines[0].price=1700;assert.equal((await verifyCloverOrder(orderId,member,fetcher(f))).qualifying,0);}process.env.FFR_CLOVER_ITEM_KINDS=JSON.stringify({[item]:'meal'});});
@@ -13,3 +13,13 @@ test('unpaid, open, offline, refunded, discounted and unmapped orders fail close
 test('both email and phone must match; multiple customers and redirects are rejected',async()=>{for(const mutate of [f=>f.customer.emailAddresses.elements[0].emailAddress='other@example.invalid',f=>f.customer.phoneNumbers.elements[0].phoneNumber='3475559999',f=>f.order.customers.elements.push({id:customerId})]){const f=fixture();mutate(f);await assert.rejects(()=>verifyCloverOrder(orderId,member,fetcher(f)));}await assert.rejects(()=>verifyCloverOrder('../orders',member,()=>{throw Error('must not fetch')}));});
 test('vendor failures never expose their response or token',async()=>{await assert.rejects(()=>verifyCloverOrder(orderId,member,async()=>new Response('private vendor detail',{status:403})),e=>!e.message.includes('private')&&!e.message.includes('synthetic-test-only'));});
 test('configuration does not guess environment or allow arbitrary hosts',()=>{assert.throws(()=>cloverConfiguration({}));assert.throws(()=>cloverConfiguration({...process.env,FFR_CLOVER_ENVIRONMENT:'https://evil.invalid'}));assert.throws(()=>cloverConfiguration({...process.env,FFR_CLOVER_ITEM_KINDS:'{"bad":"meal"}'}));});
+
+test('verified purchase excludes tax and uses the last successful payment time',()=>{
+ const start=Date.UTC(2026,0,1);
+ const first={amount:1000,taxAmount:90,createdTime:start};
+ const second={amount:650,taxAmount:60,createdTime:start+60000,tipAmount:250};
+ assert.deepEqual(verifiedPurchaseFromPayments(orderId,[second,first]),{orderId,paidAtMs:start+60000,eligibleSubtotalCents:1500});
+ assert.throws(()=>verifiedPurchaseFromPayments(orderId,[{...first,taxAmount:undefined}]));
+ assert.throws(()=>verifiedPurchaseFromPayments(orderId,[{...first,createdTime:undefined}]));
+ assert.throws(()=>verifiedPurchaseFromPayments(orderId,[{...first,cashbackAmount:100}]));
+});
