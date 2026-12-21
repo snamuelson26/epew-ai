@@ -11,12 +11,9 @@ writes credits. Import re-fetches the receipt and requires the manager's complet
 meal fulfillment confirmation and evidence. A paid order does not prove delivery.
 
 The Clover customer email **and** phone must match the member. This does not create
-or merge accounts. Ambiguous matches, missing collection expansions, unmapped items,
-fractional quantities, open/unpaid orders, refunds, voids, offline payments and
-discounted receipts are held for manual review. No payment or refund is executed.
+or merge accounts. Ambiguous matches, missing collection expansions, fractional quantities, open or unpaid orders, refunds, voids and offline payments are held for manual review. Valid unmapped inventory items and discounts use the amount actually paid. No payment or refund is executed.
 
-Only explicitly mapped meal items priced at $15 or more earn credits; addons
-and reward items do not. The existing 25-meal reward cycle, entitlement validity,
+For a verified Clover receipt, the paid pretax subtotal must be at least $15. The ledger counts at most one credit per member and restaurant in the 60 minutes starting with the qualifying payment. A purchase at exactly 60 minutes may start a new visit. Older qualifying receipts submitted out of chronological order require review. The existing 25-meal reward cycle, entitlement validity,
 redemption lead time, immutable history and refund correction rules remain in the
 existing ledger. The connector creates neither promotional subscriptions nor raffle
 tickets. The existing manager redemption/refund workflow remains available.
@@ -49,7 +46,7 @@ Vercel project `epew-ai`, production. The hosting metadata confirms
 directly between the signed-in browser pages without displaying its value in chat.
 No production redeployment or live receipt verification is claimed.
 
-The FFR-001 production mapping now includes Griyo (Saturday & Sunday), Clover item `328EGGRXM2C54`, verified in the merchant dashboard at $15.00. This is the approved pilot item. Other items remain unmapped and a receipt containing any unmapped item remains held for review. Production deployment and end-to-end verification are still pending.
+The FFR-001 production mapping now includes Griyo (Saturday & Sunday), Clover item `328EGGRXM2C54`, verified in the merchant dashboard at $15.00. This is the approved pilot item. The visit rule uses the verified receipt subtotal and does not require other items to be classified individually. Production deployment and end-to-end verification are still pending.
 
 ## Activation and remaining work
 
