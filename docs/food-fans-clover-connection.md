@@ -15,7 +15,7 @@ or merge accounts. Ambiguous matches, missing collection expansions, unmapped it
 fractional quantities, open/unpaid orders, refunds, voids, offline payments and
 discounted receipts are held for manual review. No payment or refund is executed.
 
-Only explicitly mapped meal items priced strictly above $15 earn credits; addons
+Only explicitly mapped meal items priced at $15 or more earn credits; addons
 and reward items do not. The existing 25-meal reward cycle, entitlement validity,
 redemption lead time, immutable history and refund correction rules remain in the
 existing ledger. The connector creates neither promotional subscriptions nor raffle
