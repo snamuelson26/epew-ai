@@ -30,10 +30,11 @@ export async function POST(request: Request) {
     const saved = await supabaseAdmin.rpc("epew_ffr_rewards_operation", {
       p_actor: actor.id, p_actor_email: actor.email, p_unit: "FFR-001", p_action: "record_order",
       p_input: { request_id: receipt.requestId, reason: `Clover verified paid receipt; manager verified completed fulfillment. ${input.reason.trim()}`, member_id: member.data.member_id,
+        clover_paid_at: new Date(receipt.purchase.paidAtMs).toISOString(), clover_subtotal_cents: receipt.purchase.eligibleSubtotalCents,
         order_id: receipt.externalOrderId, receipt_reference: receipt.externalOrderId, payment_status: "paid", order_status: "completed", lines: receipt.lines },
     });
     if (saved.error || saved.data?.saved !== true) return reply({ error: "Import was not confirmed. The receipt may already be recorded or require manager review." }, 409);
-    return reply({ saved: true, qualifying_meals: receipt.qualifying, replayed: saved.data.replayed === true });
+    return reply({ saved: true, visit_credits: saved.data.visit_credits, replayed: saved.data.replayed === true });
   } catch (error) {
     return reply({ error: error instanceof CloverError ? error.message : "Clover verification unavailable; no import was confirmed." }, error instanceof CloverError ? 422 : 503);
   }
