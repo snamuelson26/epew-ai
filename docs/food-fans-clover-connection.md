@@ -49,11 +49,7 @@ Vercel project `epew-ai`, production. The hosting metadata confirms
 directly between the signed-in browser pages without displaying its value in chat.
 No production redeployment or live receipt verification is claimed.
 
-The live Clover inventory displayed only one cash-discount entry and no meal
-products. No menu eligibility mapping was created. The current repository's location
-implementation still describes final pricing as incomplete; a final approved
-opening-menu price table has not been established for import. Do not import draft
-prices or mark unverified items reward-eligible.
+The FFR-001 production mapping now includes Griyo (Saturday & Sunday), Clover item `328EGGRXM2C54`, verified in the merchant dashboard at $15.00. This is the approved pilot item. Other items remain unmapped and a receipt containing any unmapped item remains held for review. Production deployment and end-to-end verification are still pending.
 
 ## Activation and remaining work
 
