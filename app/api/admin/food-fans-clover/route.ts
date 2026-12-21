@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     const prior = await supabaseAdmin.from("epew_ffr_orders").select("order_id").eq("restaurant_unit_id", "FFR-001").in("order_id", [input.order_id, receipt.externalOrderId]).limit(1);
     if (prior.error) return reply({ error: "Receipt history could not be checked." }, 503);
     if (prior.data?.length) return reply({ error: "This Clover receipt is already recorded. Review its existing ledger entry instead of importing again." }, 409);
-    if (input.action === "preview") return reply({ verified: true, order_id: receipt.orderId, qualifying_meals: receipt.qualifying, lines: receipt.lines, fulfillmentConfirmationRequired: true });
+    if (input.action === "preview") return reply({ verified: true, order_id: receipt.orderId, qualifying_meals: receipt.qualifying, lines: receipt.lines, purchase: receipt.purchase, fulfillmentConfirmationRequired: true });
     // Re-fetch on import; client-supplied prices, quantities, payment states and identities are ignored.
     const saved = await supabaseAdmin.rpc("epew_ffr_rewards_operation", {
       p_actor: actor.id, p_actor_email: actor.email, p_unit: "FFR-001", p_action: "record_order",
