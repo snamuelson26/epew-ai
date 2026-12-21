@@ -8,7 +8,7 @@ export default function CloverReceipt({ memberId, onSaved }: { memberId: string;
     let active = true;
     fetch("/api/admin/food-fans-clover", { cache: "no-store" }).then(async r => {
       const data = await r.json();
-      if (active) setReady(r.ok && data.configured && data.menuMapped);
+      if (active) setReady(r.ok && data.configured);
     }).catch(() => { if (active) setReady(false); });
     return () => { active = false; };
   }, []);
@@ -29,7 +29,7 @@ export default function CloverReceipt({ memberId, onSaved }: { memberId: string;
   return <section className="rounded-xl border bg-white p-5">
     <h2 className="text-xl font-bold">Verify a Clover receipt</h2>
     <p className="mt-2">Match this member to the customer on the paid Clover receipt, then confirm meal fulfillment.</p>
-    {!ready && <p className="mt-3 rounded bg-amber-50 p-3">Connection pending: secure Clover credentials and approved menu mapping are required.</p>}
+    {!ready && <p className="mt-3 rounded bg-amber-50 p-3">Connection pending: secure Clover credentials are required.</p>}
     <form className="mt-4 space-y-3" onSubmit={e => { e.preventDefault(); void submit("preview"); }}>
       <label className="block">Clover order ID<input className="block w-full rounded border p-3" required pattern="[A-Z0-9]{13}" maxLength={13} value={order} onChange={e => { setOrder(e.target.value.toUpperCase()); setConfirmed(false); setMessage(""); }} /></label>
       <button className="rounded border px-4 py-3 font-semibold disabled:opacity-50" disabled={!ready || busy}>Verify paid receipt</button>
@@ -38,6 +38,6 @@ export default function CloverReceipt({ memberId, onSaved }: { memberId: string;
       <button type="button" className="rounded bg-[#06245c] px-4 py-3 font-semibold text-white disabled:opacity-50" disabled={!ready || busy || !confirmed || !reason.trim() || !/^[A-Z0-9]{13}$/.test(order.trim())} onClick={() => void submit("import")}>Import verified receipt</button>
     </form>
     {message && <p role="status" className="mt-3 rounded bg-slate-50 p-3">{message}</p>}
-    <p className="mt-3 text-sm text-slate-600">Refunds, discounts and unmapped items require manager review. This connection does not apply a free-meal discount or issue raffle tickets.</p>
+    <p className="mt-3 text-sm text-slate-600">Refunded receipts and older out-of-order receipts require manager review. This connection does not apply a free-meal discount or issue raffle tickets.</p>
   </section>;
 }
