@@ -16,6 +16,7 @@ test('FFR launch workspace and rewards preserve audited, idempotent accounting',
  await db.exec(read('20261030045715_ffr_launch_workspace_and_rewards.sql'));
  await db.exec(read('20261030045716_ffr_launch_evidence_files.sql'));
  await db.exec(read('20261221091500_ffr_rewards_inclusive_minimum.sql'));
+ await db.exec(read('20261221101500_ffr_clover_visit_credits.sql'));
  await db.exec('set role service_role');
  assert.equal((await db.query('select count(*)::int as n from public.epew_restaurant_work_items where workstream_code is not null')).rows[0].n,15);
  const launch=(await db.query("select * from public.epew_restaurant_work_items where workstream_code='pos'")).rows[0];
@@ -67,6 +68,18 @@ test('FFR launch workspace and rewards preserve audited, idempotent accounting',
  const ledger=(await db.query('select * from public.epew_ffr_reward_ledger where member_id=$1 order by created_at,transaction_id',[member])).rows;
  assert.ok(ledger.length>10);for(const row of ledger){assert.equal(row.balance_after,row.balance_before+row.credit_delta);assert.equal(row.recorded_by_user_id,admin);assert.ok(row.reason);}
  const geo=(await db.query("select * from public.epew_ffr_member_geography where zip_code='11411'")).rows[0];assert.equal(geo.member_count,1);
+ const visitor=(await op('enroll',{...enrollment,request_id:randomUUID(),email:'visitor@example.invalid',mobile_number:'+15555550124'})).member_id;
+ const start=Date.now()-180*60000;
+ const visitOrder=(suffix,minutes,subtotal)=>orderInput('clover:AAAAAAAAAAAAA:'+suffix.repeat(13),2,{
+  member_id:visitor,clover_paid_at:new Date(start+minutes*60000).toISOString(),clover_subtotal_cents:subtotal});
+ const firstVisit=visitOrder('B',0,1500);
+ assert.equal((await op('record_order',firstVisit)).visit_credits,1);
+ assert.equal((await op('record_order',firstVisit)).visit_credits,1);
+ assert.equal((await op('record_order',visitOrder('C',8,3000))).visit_credits,0);
+ assert.equal((await op('record_order',visitOrder('D',59,1499))).visit_credits,0);
+ assert.equal((await op('record_order',visitOrder('E',60,1500))).visit_credits,1);
+ await assert.rejects(op('record_order',visitOrder('F',30,1500)),/Older Clover receipt/);
+ assert.equal((await balance(visitor)).lifetime_qualifying_meals,2);
  await assert.rejects(db.exec('delete from public.epew_ffr_reward_ledger'),/permission denied|append-only/);
  await db.exec('reset role');await assert.rejects(db.exec('update public.epew_ffr_reward_ledger set quantity=quantity'),/append-only/);
  assert.equal((await db.query("select public from storage.buckets where id='epew-restaurant-evidence'")).rows[0].public,false);
