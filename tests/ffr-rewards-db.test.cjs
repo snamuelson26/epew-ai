@@ -15,6 +15,7 @@ test('FFR launch workspace and rewards preserve audited, idempotent accounting',
  await db.exec(`select set_config('epew.change_reason','Test fixture',false),set_config('epew.change_executor','Test harness',false),set_config('epew.change_authorization','Test only',false);insert into public.epew_restaurant_units(restaurant_unit_id,business_name,location_name,address,phone,business_type,brand,network,operational_status,marketplace_status,marketplace_launch_status,epew_support_campaign_id,support_url) values('FFR-001','Food Fans','Cambria Heights','Test','Test','Restaurant','Food Fans','Marketplace','Pre-Opening','Active','Pending Launch','FFR-002','https://example.invalid/support/FFR-002');`);
  await db.exec(read('20261030045715_ffr_launch_workspace_and_rewards.sql'));
  await db.exec(read('20261030045716_ffr_launch_evidence_files.sql'));
+ await db.exec(read('20261221091500_ffr_rewards_inclusive_minimum.sql'));
  await db.exec('set role service_role');
  assert.equal((await db.query('select count(*)::int as n from public.epew_restaurant_work_items where workstream_code is not null')).rows[0].n,15);
  const launch=(await db.query("select * from public.epew_restaurant_work_items where workstream_code='pos'")).rows[0];
@@ -28,7 +29,7 @@ test('FFR launch workspace and rewards preserve audited, idempotent accounting',
  const member=(await op('enroll',enrollment)).member_id;
  assert.equal((await op('enroll',enrollment)).member_id,member);
  const balance=async(id=member)=>(await db.query('select * from public.epew_ffr_reward_balances where member_id=$1',[id])).rows[0];
- const orderInput=(id,quantity,extra={})=>({request_id:randomUUID(),member_id:member,reason:'Manager verified paid receipt',order_id:id,payment_status:'paid',order_status:'completed',receipt_reference:'Synthetic receipt '+id,lines:[{kind:'meal',is_reward:false,quantity,unit_price_cents:1600}],...extra});
+ const orderInput=(id,quantity,extra={})=>({request_id:randomUUID(),member_id:member,reason:'Manager verified paid receipt',order_id:id,payment_status:'paid',order_status:'completed',receipt_reference:'Synthetic receipt '+id,lines:[{kind:'meal',is_reward:false,quantity,unit_price_cents:1500}],...extra});
  const first=orderInput('TEST-24',24);await op('record_order',first);
  assert.equal((await balance()).current_qualifying_meal_count,24);
  await op('record_order',first);await op('record_order',{...first,request_id:randomUUID()});
@@ -37,7 +38,7 @@ test('FFR launch workspace and rewards preserve audited, idempotent accounting',
  assert.equal((await balance()).current_qualifying_meal_count,0);assert.equal((await balance()).free_meals_currently_available,1);
  await op('record_order',orderInput('CANCELED',3,{order_status:'canceled'}));
  await op('record_order',orderInput('UNPAID',3,{payment_status:'unpaid'}));
- await op('record_order',orderInput('EXCLUDED',1,{lines:[{kind:'meal',is_reward:false,quantity:2,unit_price_cents:1500},{kind:'meal',is_reward:true,quantity:1,unit_price_cents:1800},{kind:'addon',is_reward:false,quantity:1,unit_price_cents:2000}]}));
+ await op('record_order',orderInput('EXCLUDED',1,{lines:[{kind:'meal',is_reward:false,quantity:2,unit_price_cents:1499},{kind:'meal',is_reward:true,quantity:1,unit_price_cents:1800},{kind:'addon',is_reward:false,quantity:1,unit_price_cents:2000}]}));
  assert.equal((await balance()).lifetime_qualifying_meals,25);
  // Refund an unused earned reward: preserve original transactions, revoke grant,
  // and restore only the 24 remaining qualifying meal credits.
