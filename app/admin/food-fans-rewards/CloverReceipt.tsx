@@ -21,7 +21,7 @@ export default function CloverReceipt({ memberId, onSaved }: { memberId: string;
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Receipt could not be verified.");
-      setMessage(action === "preview" ? `${data.qualifying_meals} qualifying meals verified. Confirm that the customer received the meals before importing.` : "Receipt recorded in the permanent rewards ledger.");
+      setMessage(action === "preview" ? `Verified pretax purchase: ${(data.purchase.eligibleSubtotalCents / 100).toFixed(2)}. Confirm fulfillment before importing.` : `Receipt recorded. Visit credits added: ${data.visit_credits}.`);
       if (action === "import") { setConfirmed(false); await onSaved(); }
     } catch (error) { setMessage(error instanceof Error ? error.message : "Clover unavailable."); }
     finally { setBusy(false); }
@@ -35,7 +35,7 @@ export default function CloverReceipt({ memberId, onSaved }: { memberId: string;
       <button className="rounded border px-4 py-3 font-semibold disabled:opacity-50" disabled={!ready || busy}>Verify paid receipt</button>
       <label className="block">Fulfillment verification / receipt evidence<textarea className="block w-full rounded border p-3" maxLength={2000} value={reason} onChange={e => setReason(e.target.value)} /></label>
       <label className="block"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /> I verified that this member received the meals on this receipt.</label>
-      <button type="button" className="rounded bg-[#06245c] px-4 py-3 font-semibold text-white disabled:opacity-50" disabled={!ready || busy || !confirmed || !reason.trim() || !/^[A-Z0-9]{13}$/.test(order.trim())} onClick={() => void submit("import")}>Import verified meal credits</button>
+      <button type="button" className="rounded bg-[#06245c] px-4 py-3 font-semibold text-white disabled:opacity-50" disabled={!ready || busy || !confirmed || !reason.trim() || !/^[A-Z0-9]{13}$/.test(order.trim())} onClick={() => void submit("import")}>Import verified receipt</button>
     </form>
     {message && <p role="status" className="mt-3 rounded bg-slate-50 p-3">{message}</p>}
     <p className="mt-3 text-sm text-slate-600">Refunds, discounts and unmapped items require manager review. This connection does not apply a free-meal discount or issue raffle tickets.</p>
