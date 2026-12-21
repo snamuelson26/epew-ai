@@ -50,6 +50,12 @@ $$ || anchor);
     'lines,qualifying_quantity,receipt_reference,recorded_by_user_id,clover_paid_at)');
   body := replace(body, values_anchor, $$btrim(p_input->>'receipt_reference'),p_actor,nullif(p_input->>'clover_paid_at','')::timestamptz)
    on conflict(restaurant_unit_id,order_id)$$);
+  body := replace(body,
+    $old$ result:=jsonb_build_object('saved',true,'member_id',member.member_id);$old$,
+    $new$ result:=jsonb_build_object('saved',true,'member_id',member.member_id);
+  if p_action='record_order' and p_input ? 'clover_paid_at' then
+    result:=result||jsonb_build_object('visit_credits',amount);
+  end if;$new$);
   EXECUTE body;
 END
 $migration$;
