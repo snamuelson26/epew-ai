@@ -3,6 +3,28 @@ import { createHash } from "node:crypto";
 // Clover credentials stay on the server. This connector never writes to Clover.
 const idPattern = /^[A-Z0-9]{13}$/;
 type Row = Record<string, unknown>;
+
+export function verifiedPurchaseFromPayments(orderId: string, payments: readonly Row[]) {
+  let paidAtMs = 0;
+  let eligibleSubtotalCents = 0;
+  for (const payment of payments) {
+    const { amount, taxAmount, createdTime, cashbackAmount } = payment;
+    if (typeof amount !== "number" || !Number.isSafeInteger(amount) || amount < 0 ||
+        typeof taxAmount !== "number" || !Number.isSafeInteger(taxAmount) || taxAmount < 0 || taxAmount > amount ||
+        typeof createdTime !== "number" || !Number.isSafeInteger(createdTime) ||
+        createdTime < 1e12 || createdTime > Date.now() + 60_000 ||
+        (cashbackAmount !== undefined && cashbackAmount !== 0)) {
+      throw new CloverError("Clover payment totals or timestamps need manager review.");
+    }
+    paidAtMs = Math.max(paidAtMs, createdTime);
+    eligibleSubtotalCents += amount - taxAmount;
+  }
+  if (!paidAtMs || !Number.isSafeInteger(eligibleSubtotalCents)) {
+    throw new CloverError("Clover payment details were incomplete.");
+  }
+  return { orderId, paidAtMs, eligibleSubtotalCents };
+}
+
 export class CloverError extends Error {}
 const object = (value: unknown): Row => {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new CloverError("Incomplete Clover response; review the receipt manually.");
@@ -62,6 +84,7 @@ export async function verifyCloverOrder(orderId: string, member: { email: string
   if (!elements(customer.emailAddresses).some(r => String(r.emailAddress).trim().toLowerCase() === email) || !elements(customer.phoneNumbers).some(r => phone(r.phoneNumber) === phone(member.mobile_number))) throw new CloverError("Clover customer email and phone must both match this member. Verify ownership before correcting either account.");
   const payments = await collection(`orders/${orderId}/payments?expand=refunds`);
   if (!payments.length || payments.some(p => p.result !== "SUCCESS" || p.voided === true || p.offline === true || elements(p.refunds).length > 0)) throw new CloverError("Payment, void or refund needs manager review; no credits were posted.");
+  const purchase = verifiedPurchaseFromPayments(orderId, payments);
   const rawLines = await collection(`orders/${orderId}/line_items?expand=discounts`);
   if (!rawLines.length) throw new CloverError("No verified meal lines were found.");
   const lines = rawLines.map(line => {
@@ -77,5 +100,5 @@ export async function verifyCloverOrder(orderId: string, member: { email: string
   const externalOrderId = `clover:${config.merchant}:${orderId}`;
   const digest = createHash("sha256").update(externalOrderId).digest("hex");
   const requestId = `${digest.slice(0,8)}-${digest.slice(8,12)}-4${digest.slice(13,16)}-a${digest.slice(17,20)}-${digest.slice(20,32)}`;
-  return { merchantId: config.merchant, orderId, externalOrderId, requestId, lines, qualifying };
+  return { merchantId: config.merchant, orderId, externalOrderId, requestId, lines, qualifying, purchase };
 }
