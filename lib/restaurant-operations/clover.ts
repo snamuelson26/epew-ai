@@ -74,7 +74,7 @@ export async function verifyCloverOrder(orderId: string, member: { email: string
   };
   const order = await get(`orders/${orderId}?expand=customers,discounts,refunds`);
   if (order.id !== orderId || order.state !== "locked" || order.paymentState !== "PAID") throw new CloverError("Only a locked, fully paid Clover order can be imported.");
-  if (elements(order.discounts).length || elements(order.refunds).length) throw new CloverError("Discounted or refunded orders need manager review; no credits were posted.");
+  if (elements(order.refunds).length) throw new CloverError("Refunded orders need manager review; no credits were posted.");
   const customers = elements(order.customers);
   if (customers.length !== 1 || !idPattern.test(String(customers[0].id))) throw new CloverError("Attach exactly one verified customer to the Clover order first.");
   const customer = await get(`customers/${customers[0].id}?expand=emailAddresses,phoneNumbers`);
@@ -92,8 +92,8 @@ export async function verifyCloverOrder(orderId: string, member: { email: string
     const kind = config.catalog[itemId];
     const quantity = line.unitQty === undefined ? 1 : Number(line.unitQty) / 1000;
     const price = line.price;
-    if (!kind || line.deleted === true || line.refunded === true || elements(line.discounts).length || !Number.isInteger(quantity) || quantity < 1 || quantity > 100 || typeof price !== "number" || !Number.isInteger(price) || price < 0 || price > 1000000) throw new CloverError("Unmapped, discounted, refunded or nonstandard meal line; review the receipt manually.");
-    return { kind: kind === "addon" ? "addon" : "meal", is_reward: kind === "reward", quantity, unit_price_cents: price };
+    if (!idPattern.test(itemId) || line.deleted === true || line.refunded === true || !Number.isInteger(quantity) || quantity < 1 || quantity > 100 || typeof price !== "number" || !Number.isInteger(price) || price < 0 || price > 1000000) throw new CloverError("Invalid, refunded or nonstandard receipt line; review the receipt manually.");
+    return { clover_item_id: itemId, kind: kind === "meal" || kind === "reward" ? "meal" : "addon", is_reward: kind === "reward", quantity, unit_price_cents: price };
   });
   const qualifying = lines.reduce((n, line) => n + (line.kind === "meal" && !line.is_reward && line.unit_price_cents >= 1500 ? line.quantity : 0), 0);
   // Same Clover receipt uses the same ledger order ID across manager retries.
